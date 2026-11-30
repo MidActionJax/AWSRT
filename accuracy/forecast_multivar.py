@@ -118,6 +118,15 @@ def add_max6(model):
 
 OPTS = {"log": False, "cross": False}   # variants, judged on history (validate())
 
+# Version 1.1 (2026-11-30): corrected density never below N_FLOOR cm^-3.
+# The density ridge is linear; in very fast wind (e.g. 726 km/s measured at
+# issue, +3 sd above training) "faster -> thinner" extrapolates below zero,
+# and the old floor (5% of the raw model) held it at ~0.1 (Nov 8-10, found by
+# Keheng).  0.5 is the 0.1th percentile of measured density and was the best
+# of seven guards on pre-October history only (Sep test RMSE 4.311 vs 4.357).
+# Version 1 (the frozen Nov 20 results) = N_FLOOR 0.
+N_FLOOR = 0.5
+
 
 def feats(G, model, x, t, i):
     """Feature matrix for targets t (grid indices) issued at i; model is
@@ -343,6 +352,8 @@ def apply_run(G, models, sat, vspeed, lat, ahead, now_bin=None):
                 pred[m] = mix[L] * from_fit(x, ridge_predict(F[m], *fits[L])) + (1 - mix[L]) * (0.5 * rX[m] + 0.5 * p27[m])
         if x in ("n", "b", "T"):
             pred = np.maximum(pred, 0.05 * np.abs(raw))
+        if x == "n" and N_FLOOR:
+            pred = np.maximum(pred, N_FLOOR)
         for j, k in enumerate(targets):
             out[k][x] = float(pred[j])
             full[k] = full[k] and bool(ok[j])

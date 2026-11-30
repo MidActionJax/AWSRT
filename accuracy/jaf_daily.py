@@ -107,6 +107,8 @@ def main():
     ap.add_argument("--skip-existing", action="store_true",
                     help="never touch a run that already has a corrected file (backfills: keeps "
                          "the delivered files and any other model's output as they are)")
+    ap.add_argument("--n-floor", type=float, default=mv.N_FLOOR,
+                    help="lowest corrected density, cm^-3 (version 1.1: 0.5; 0 = version 1)")
     ap.add_argument("--now", help="pretend it is this UTC time (testing)")
     ap.add_argument("--latency-h", type=float, default=3.6)
     ap.add_argument("--ahead-h", type=float, default=24.0)
@@ -139,6 +141,7 @@ def main():
     MM = jaf_models.load(a.multi_model)
     fcx.FEATURES = M["features"]
     mv.OPTS.update(MM.get("opts", {}))
+    mv.N_FLOOR = a.n_floor
     S = fcx.Series(doc)
     G = mv.Grid(doc)
 

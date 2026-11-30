@@ -52,6 +52,7 @@ import forecast_correction as fcx    # noqa: E402
 import forecast_eval as fe           # noqa: E402
 import forecast_multivar as mv       # noqa: E402
 import jaf_models                    # noqa: E402
+import obs_store                     # noqa: E402
 from eval_harness import BIN_S, fetch  # noqa: E402
 
 H = round(3600 / BIN_S)
@@ -94,6 +95,9 @@ def main():
     ap.add_argument("--forecasts", default=f"{ROOT}/input/forecast_ih/forecasts")
     ap.add_argument("--out", default=f"{ROOT}/input/forecast_ih/forecasts_jaf")
     ap.add_argument("--band-out", default=f"{ROOT}/input/forecast_ih/forecasts_jaf_band")
+    ap.add_argument("--insitu", default=obs_store.DEFAULT_DIR,
+                    help="measurement archive: observations after earth.json's last one "
+                         "come from here (earth.json stops a day after the website model)")
     ap.add_argument("--series", default=f"{ROOT}/products/earth.json")
     ap.add_argument("--speed-model", default=os.path.join(HERE, "jaf_forecast_model_ops_20261119.json"))
     ap.add_argument("--multi-model", default=os.path.join(HERE, "jaf_multivar_model_ops_20261119.json"))
@@ -115,6 +119,9 @@ def main():
     os.makedirs(a.state, exist_ok=True)
 
     doc = fetch(path=a.series)
+    added = obs_store.extend_obs(doc, a.insitu)
+    if added:
+        log(f"observations: {added} 10-min bins after earth.json's end, from {a.insitu}")
     if a.now:   # replay: hide everything that didn't exist yet
         for key in ("obs", "model"):
             d = doc[key]

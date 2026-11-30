@@ -303,6 +303,13 @@ def apply_run(G, models, sat, vspeed, lat, ahead, now_bin=None):
     {bin: True if every variable was corrected there, not left raw}).
     now_bin: never issue after now (live use, see forecast_apply)."""
     fc = load_forecast_all(sat)
+    # the grid spans the observations/model plus 48 h; a run that reaches
+    # past it (both stalled, the run newer) keeps only the bins on the grid
+    # instead of crashing (IndexError) -- those bins have no observations
+    # to be scored against anyway
+    fc = {k: v for k, v in fc.items() if 0 <= G.idx(k) < G.n}
+    if not fc:
+        return [], {}, {}
     b0 = min(fc)
     model = {}
     for j, x in enumerate(("v", "n", "b", "bz", "T")):

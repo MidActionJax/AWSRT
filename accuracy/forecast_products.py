@@ -55,6 +55,7 @@ import forecast_correction as fcx    # noqa: E402
 import forecast_eval as fe           # noqa: E402
 import forecast_multivar as mv       # noqa: E402
 import jaf_models                    # noqa: E402
+import obs_store                     # noqa: E402
 from donki_features import calibrated_transit_hours, parse_loc  # noqa: E402
 from eval_harness import BIN_S, fetch  # noqa: E402
 
@@ -145,6 +146,9 @@ def main():
     ap.add_argument("--forecasts", default=FH + "/forecasts")
     ap.add_argument("--jaf", default=FH + "/forecasts_jaf")
     ap.add_argument("--band", default=FH + "/forecasts_jaf_band")
+    ap.add_argument("--insitu", default=obs_store.DEFAULT_DIR,
+                    help="measurement archive: observations after earth.json's last one "
+                         "come from here (earth.json stops a day after the website model)")
     ap.add_argument("--series", default=ROOT + "/products/earth.json")
     ap.add_argument("--donki", default=ROOT + "/products/donki/events.json")
     ap.add_argument("--speed-model", default=os.path.join(HERE, "jaf_forecast_model_ops_20261119.json"))
@@ -156,6 +160,10 @@ def main():
     now = ubin_iso(a.now) if a.now else round(time.time() / BIN_S)
     lat = round(LAT_H * H)
     doc = fetch(path=a.series)
+    added = obs_store.extend_obs(doc, a.insitu)
+    if added:
+        print(f"[{dt.datetime.utcnow():%F %T}Z] observations: {added} 10-min bins after "
+              f"earth.json's end, from {a.insitu}")
     if a.now:   # replay: hide what didn't exist yet
         for key in ("obs", "model"):
             d = doc[key]

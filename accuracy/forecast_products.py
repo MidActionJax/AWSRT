@@ -225,9 +225,20 @@ def main():
                       "label": label(vm), "confidence": confidence(hi - lo)})
 
     # --- next fast stream
+    # "now" from the last 3 h of measurements, not the newest 10-min value alone:
+    # a stream hovering near 500 km/s otherwise reads as "on the way" after it
+    # has been here for a day (2026-12-07).  10 km/s of slack below the cutoff
+    # for the median, so a stream doesn't drop out on one quiet hour.
+    recent = [obs["v"][k] for k in range(last_k - 17, last_k + 1) if obs["v"].get(k) is not None]
     nf = {"status": "none"}
-    if (obs["v"].get(last_k) or 0) >= FAST_KMS:
+    if (obs["v"].get(last_k) or 0) >= FAST_KMS or (len(recent) >= 6 and np.median(recent) >= FAST_KMS - 10):
         nf = {"status": "now"}
+        # when the forecast has it back below the cutoff (minus the slack) for 3 h
+        for j in range(len(fseries)):
+            seg = fseries[j:j + 18]
+            if len(seg) == 18 and all(p["v"] < FAST_KMS - 10 for p in seg):
+                nf["easing"] = seg[0]["t"]
+                break
     else:
         for j in range(len(fseries)):
             seg = fseries[j:j + 18]

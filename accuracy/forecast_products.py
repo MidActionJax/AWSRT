@@ -69,6 +69,8 @@ FAST_KMS = 500.0
 LABELS = ((400, "Calm"), (500, "Breezy"), (650, "Fast stream"), (1e9, "Very fast"))
 CONF = ((100, "high"), (200, "medium"), (1e9, "low"))      # 80% band width, km/s
 SLOTS_H = (0, 12)
+PROD_DUE_H = 3.0       # production run on spacedisk ~3 h after its slot
+FALLBACK_DUE_H = 8.0   # JAX backup submits ~6.7 h after the slot (FALLBACK_H=6), on the page ~8 h
 
 
 def iso(k):
@@ -354,9 +356,15 @@ def main():
                          "location": e.get("loc") or "unknown", "link": e.get("link")})
 
     # --- meta
-    hour = (now * BIN_S // 3600) % 24
-    nxt = next((h for h in SLOTS_H if h > hour), None)
-    nxt_s = (now * BIN_S // 86400) * 86400 + ((nxt if nxt is not None else 24 + SLOTS_H[0]) + 3) * 3600
+    # next update: the slots after the newest run's start, each due at slot +
+    # PROD_DUE_H (production) or, if production is late, slot + FALLBACK_DUE_H
+    # (the JAX backup); the first of those still ahead of now (2026-12-08: it
+    # used to skip a pending slot and the backup wait)
+    t_new, now_s = newest["start"] * BIN_S, now * BIN_S
+    day0 = (t_new // 86400) * 86400
+    due = sorted(day0 + d * 86400 + (h + off) * 3600 for d in range(4) for h in SLOTS_H
+                 for off in (PROD_DUE_H, FALLBACK_DUE_H) if day0 + d * 86400 + h * 3600 > t_new)
+    nxt_s = next((t for t in due if t > now_s), due[-1])
     meta = {"generated": iso(round(time.time() / BIN_S)) if not a.now else iso(now), "now": iso(now),
             "run": newest["name"], "run_src": newest["src"], "run_end": iso(run_end),
             "run_start": dt.datetime.strptime(newest["name"].split("_")[-1], "%y%m%dt%H%M").strftime("%Y-%m-%dT%H:%M:%SZ"),
